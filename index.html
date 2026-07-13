@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StockVision — Mapeamento de armazéns com IA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --verde: #6cc602;
+    --verde-escuro: #1c8303;
+    --azul: #0077fa;
+    --azul-escuro: #001b5b;
+
+    --bg: #F5F8FC;
+    --panel: #FFFFFF;
+    --ink: var(--azul-escuro);
+    --ink-soft: rgba(0,27,91,0.62);
+    --ink-faint: rgba(0,27,91,0.38);
+    --line: rgba(0,27,91,0.10);
+    --radius: 14px;
+  }
+  *{ box-sizing:border-box; margin:0; padding:0; }
+  html{ scroll-behavior:smooth; }
+  body{
+    background: var(--bg);
+    color: var(--ink);
+    font-family:'Inter',sans-serif;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  .display{ font-family:'Sora',sans-serif; letter-spacing:-0.01em; }
+  .mono{ font-family:'IBM Plex Mono',monospace; }
+  a{ color:inherit; text-decoration:none; }
+  img,svg{ display:block; max-width:100%; }
+  .wrap{ max-width:1180px; margin:0 auto; padding:0 32px; }
+
+  /* ===== NAV ===== */
+  header.nav{
+    position:sticky; top:0; z-index:50;
+    background:rgba(245,248,252,0.85);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .nav-inner{ display:flex; align-items:center; justify-content:space-between; padding:18px 32px; max-width:1180px; margin:0 auto; }
+  .logo{ display:flex; align-items:center; gap:10px; font-family:'Sora'; font-weight:800; font-size:19px; }
+  .logo .mark{
+    width:32px; height:32px; border-radius:9px;
+    background:linear-gradient(135deg, var(--verde), var(--azul));
+    display:flex; align-items:center; justify-content:center;
+  }
+  .logo .mark svg{ width:18px; height:18px; }
+  nav.links{ display:flex; gap:30px; font-size:14.5px; font-weight:500; }
+  nav.links a{ color:var(--ink-soft); transition:color .2s; }
+  nav.links a:hover{ color:var(--ink); }
+  a:focus-visible, button:focus-visible{ outline:2px solid var(--azul); outline-offset:3px; border-radius:4px; }
+  .nav-cta{
+    background:var(--verde); color:#04210f; padding:11px 20px; border-radius:10px;
+    font-size:14px; font-weight:700; transition:transform .2s, box-shadow .2s;
+    box-shadow:0 6px 16px rgba(108,198,2,0.28);
+  }
+  .nav-cta:hover{ transform:translateY(-1px); box-shadow:0 10px 22px rgba(108,198,2,0.36); }
+
+  /* ===== HERO ===== */
+  .hero{ padding:88px 0 60px; overflow:hidden; }
+  .hero-grid{ display:grid; grid-template-columns:1fr 1fr; gap:60px; align-items:center; }
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:8px;
+    background:rgba(0,119,250,0.08); color:var(--azul);
+    font-size:12.5px; font-weight:600; padding:7px 14px; border-radius:20px; margin-bottom:22px;
+  }
+  .eyebrow .pulse{ width:7px; height:7px; border-radius:50%; background:var(--verde); box-shadow:0 0 0 0 rgba(108,198,2,0.5); animation:pulse 2s infinite; }
+  @keyframes pulse{ 0%{box-shadow:0 0 0 0 rgba(108,198,2,.5);} 70%{box-shadow:0 0 0 8px rgba(108,198,2,0);} 100%{box-shadow:0 0 0 0 rgba(108,198,2,0);} }
+
+  h1.hero-title{ font-size:clamp(38px,4.6vw,58px); font-weight:800; line-height:1.06; }
+  h1.hero-title .grad{
+    background:linear-gradient(90deg, var(--verde-escuro), var(--azul));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .hero-sub{ margin-top:20px; font-size:17px; color:var(--ink-soft); max-width:460px; }
+  .hero-ctas{ display:flex; gap:14px; margin-top:32px; flex-wrap:wrap; }
+  .btn{ display:inline-flex; align-items:center; gap:8px; padding:14px 26px; font-size:14.5px; font-weight:700; border-radius:11px; transition:transform .18s, box-shadow .18s, background .2s; border:1.5px solid transparent; }
+  .btn-primary{ background:var(--verde); color:#04210f; box-shadow:0 10px 24px rgba(108,198,2,0.3); }
+  .btn-primary:hover{ transform:translateY(-2px); box-shadow:0 14px 30px rgba(108,198,2,0.4); }
+  .btn-ghost{ background:var(--panel); color:var(--ink); border-color:var(--line); }
+  .btn-ghost:hover{ transform:translateY(-2px); border-color:var(--azul); }
+
+  .hero-stats{ display:flex; gap:30px; margin-top:40px; flex-wrap:wrap; }
+  .hero-stats div b{ display:block; font-family:'Sora'; font-weight:800; font-size:22px; color:var(--azul-escuro); }
+  .hero-stats div span{ font-size:12.5px; color:var(--ink-faint); }
+
+  /* ---- warehouse map signature ---- */
+  .map-card{
+    position:relative; background:var(--azul-escuro); border-radius:22px; padding:26px;
+    box-shadow:0 30px 60px -20px rgba(0,27,91,0.45);
+  }
+  .map-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .map-head .t{ color:#fff; font-family:'Sora'; font-weight:700; font-size:14px; }
+  .map-head .s{ color:rgba(255,255,255,0.5); font-family:'IBM Plex Mono'; font-size:11px; }
+  .map-legend{ display:flex; gap:14px; margin-top:16px; flex-wrap:wrap; }
+  .map-legend span{ font-family:'IBM Plex Mono'; font-size:10.5px; color:rgba(255,255,255,0.65); display:flex; align-items:center; gap:6px; }
+  .map-legend i{ width:8px; height:8px; border-radius:2px; display:inline-block; }
+  .warehouse-grid{ display:grid; grid-template-columns:repeat(10,1fr); gap:5px; }
+  .warehouse-grid .cell{ aspect-ratio:1; border-radius:3px; background:rgba(255,255,255,0.06); }
+  .warehouse-grid .cell.ok{ background:var(--verde); opacity:0.85; }
+  .warehouse-grid .cell.mid{ background:var(--azul); opacity:0.8; }
+  .warehouse-grid .cell.risk{ background:#ff5470; opacity:0.85; }
+  .scan-line{
+    position:absolute; top:70px; left:26px; right:26px; height:2px;
+    background:linear-gradient(90deg, transparent, var(--verde), var(--azul), transparent);
+    animation:scan 3.4s ease-in-out infinite;
+    filter: blur(0.3px);
+  }
+  @keyframes scan{ 0%,100%{ transform:translateY(0); opacity:.5;} 50%{ transform:translateY(150px); opacity:1;} }
+  @media (prefers-reduced-motion:reduce){ .scan-line, .eyebrow .pulse{ animation:none; } }
+
+  /* ===== SECTION GENERIC ===== */
+  section{ padding:100px 0; }
+  .section-head{ max-width:600px; margin-bottom:52px; }
+  .kicker{ font-family:'IBM Plex Mono'; font-size:12px; letter-spacing:0.08em; text-transform:uppercase; color:var(--verde-escuro); font-weight:600; margin-bottom:14px; }
+  h2.section-title{ font-size:clamp(30px,3.6vw,44px); font-weight:800; }
+  .section-desc{ margin-top:14px; color:var(--ink-soft); font-size:16px; max-width:560px; }
+
+  /* ===== MOCK WINDOW (fake screenshot) ===== */
+  .mock{
+    background:var(--panel); border-radius:16px; overflow:hidden;
+    border:1px solid var(--line); box-shadow:0 20px 44px -22px rgba(0,27,91,0.28);
+  }
+  .mock-bar{ display:flex; gap:6px; padding:11px 14px; background:#EEF2F8; border-bottom:1px solid var(--line); }
+  .mock-bar i{ width:8px; height:8px; border-radius:50%; background:var(--ink-faint); opacity:.35; }
+  .mock-body{ padding:16px; }
+
+  /* dashboard mock */
+  .mock-dash{ display:grid; grid-template-columns:56px 1fr; gap:12px; height:190px; }
+  .mock-side{ background:var(--azul-escuro); border-radius:8px; display:flex; flex-direction:column; gap:8px; padding:10px 6px; align-items:center; }
+  .mock-side i{ width:20px; height:20px; border-radius:5px; background:rgba(255,255,255,0.14); }
+  .mock-side i:first-child{ background:var(--verde); }
+  .mock-kpis{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .mock-kpi{ background:#F0F4FA; border-radius:8px; padding:8px; }
+  .mock-kpi .l{ width:60%; height:5px; background:var(--ink-faint); opacity:.4; border-radius:3px; margin-bottom:6px;}
+  .mock-kpi .v{ font-family:'Sora'; font-weight:800; font-size:15px; color:var(--azul-escuro); }
+  .mock-chart{ margin-top:8px; height:90px; background:#F0F4FA; border-radius:8px; display:flex; align-items:flex-end; gap:5px; padding:10px; }
+  .mock-chart span{ flex:1; border-radius:3px 3px 0 0; background:linear-gradient(180deg, var(--azul), var(--verde)); }
+
+  /* estoque mock */
+  .mock-row{ display:grid; grid-template-columns:1.4fr 0.7fr 0.7fr 0.8fr; align-items:center; gap:8px; padding:9px 4px; border-bottom:1px solid var(--line); font-size:11px; }
+  .mock-row:last-child{ border-bottom:none; }
+  .mock-cell-bar{ height:6px; border-radius:3px; background:var(--ink-faint); opacity:.35; width:80%; }
+  .badge{ font-family:'IBM Plex Mono'; font-size:9.5px; font-weight:600; padding:3px 8px; border-radius:10px; display:inline-block; }
+  .badge.normal{ background:rgba(108,198,2,0.15); color:var(--verde-escuro); }
+  .badge.baixo{ background:rgba(0,119,250,0.14); color:var(--azul); }
+  .badge.ruptura{ background:rgba(255,84,112,0.14); color:#c81e3d; }
+
+  /* pedidos mock */
+  .mock-order{ display:flex; align-items:center; justify-content:space-between; padding:10px 4px; border-bottom:1px solid var(--line); }
+  .mock-order:last-child{ border-bottom:none; }
+  .mock-order .who{ display:flex; align-items:center; gap:9px; }
+  .mock-order .avatar{ width:26px; height:26px; border-radius:50%; background:linear-gradient(135deg,var(--azul),var(--verde)); }
+  .mock-order .lines .l1{ width:80px; height:6px; border-radius:3px; background:var(--ink); opacity:.55; margin-bottom:5px;}
+  .mock-order .lines .l2{ width:56px; height:5px; border-radius:3px; background:var(--ink-faint); opacity:.4;}
+
+  .card-grid3{ display:grid; grid-template-columns:repeat(3,1fr); gap:26px; }
+  .how-card h3{ font-family:'Sora'; font-weight:700; font-size:18px; margin:16px 0 6px; }
+  .how-card p{ font-size:13.5px; color:var(--ink-soft); }
+  .how-no{ font-family:'IBM Plex Mono'; font-size:11px; color:var(--azul); font-weight:600; margin-top:14px; display:block; }
+
+  /* ===== DIFERENCIAL ===== */
+  .diferencial{ background:var(--azul-escuro); color:#fff; }
+  .diferencial .kicker{ color:var(--verde); }
+  .diferencial .section-desc{ color:rgba(255,255,255,0.68); }
+  .dif-grid{ display:grid; grid-template-columns:0.85fr 1.15fr; gap:56px; align-items:center; }
+  .dif-steps{ margin-top:26px; display:grid; gap:16px; }
+  .dif-step{ display:flex; gap:14px; align-items:flex-start; }
+  .dif-step .num{
+    width:28px; height:28px; border-radius:8px; background:rgba(108,198,2,0.16); color:var(--verde);
+    font-family:'IBM Plex Mono'; font-size:12px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0;
+  }
+  .dif-step p{ font-size:14px; color:rgba(255,255,255,0.78); }
+  .dif-step b{ color:#fff; }
+
+  .forecast-mock{ background:#03215C; border-radius:18px; padding:22px; border:1px solid rgba(255,255,255,0.08); }
+  .forecast-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .forecast-head .t{ font-family:'Sora'; font-weight:700; font-size:14px; }
+  .forecast-head .badge2{ font-family:'IBM Plex Mono'; font-size:10.5px; background:rgba(108,198,2,0.18); color:var(--verde); padding:4px 10px; border-radius:8px; }
+  .forecast-chart{ height:150px; position:relative; }
+  .forecast-chart svg{ width:100%; height:100%; }
+  .forecast-panel{
+    margin-top:16px; background:rgba(108,198,2,0.1); border:1px solid rgba(108,198,2,0.3); border-radius:10px;
+    padding:12px 14px; display:flex; justify-content:space-between; align-items:center;
+  }
+  .forecast-panel .l{ font-size:12px; color:rgba(255,255,255,0.7); }
+  .forecast-panel .v{ font-family:'Sora'; font-weight:800; color:var(--verde); font-size:16px; }
+
+  /* ===== PARCEIROS ===== */
+  .parc-grid{ display:grid; grid-template-columns:1fr 1fr; gap:56px; align-items:center; }
+  .parc-list{ margin-top:24px; display:grid; gap:14px; }
+  .parc-item{ display:flex; gap:14px; align-items:flex-start; padding:14px; background:var(--panel); border:1px solid var(--line); border-radius:12px; }
+  .parc-item .ic{ width:36px; height:36px; border-radius:9px; background:rgba(0,119,250,0.1); display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .parc-item .ic svg{ width:18px; height:18px; stroke:var(--azul); }
+  .parc-item h4{ font-family:'Sora'; font-size:14.5px; font-weight:700; }
+  .parc-item p{ font-size:13px; color:var(--ink-soft); margin-top:2px; }
+
+  .nfe-mock{ background:var(--panel); border:1px dashed var(--azul); border-radius:16px; padding:26px; text-align:center; }
+  .nfe-icon{ width:52px; height:52px; border-radius:14px; background:rgba(0,119,250,0.1); display:flex; align-items:center; justify-content:center; margin:0 auto 14px; }
+  .nfe-icon svg{ width:26px; height:26px; stroke:var(--azul); }
+  .nfe-mock .fname{ font-family:'IBM Plex Mono'; font-size:12px; color:var(--ink-soft); background:#EEF2F8; padding:8px 12px; border-radius:8px; display:inline-block; margin-top:8px; }
+  .nfe-arrow{ margin:14px 0; color:var(--ink-faint); font-size:18px; }
+  .nfe-result{ display:inline-flex; align-items:center; gap:8px; background:rgba(108,198,2,0.12); color:var(--verde-escuro); padding:8px 14px; border-radius:20px; font-size:12.5px; font-weight:600; }
+
+  /* ===== LOGISTICA REVERSA ===== */
+  .reversa{ background:linear-gradient(180deg, var(--bg), #EAF3FF); }
+  .rev-grid{ display:grid; grid-template-columns:1fr 1fr; gap:56px; align-items:start; margin-top:40px; }
+  .rev-reasons{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .rev-reason{ background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .rev-reason .ic{ width:32px; height:32px; border-radius:9px; display:flex; align-items:center; justify-content:center; margin-bottom:10px; }
+  .rev-reason .ic svg{ width:16px; height:16px; }
+  .rev-reason h5{ font-family:'Sora'; font-size:13.5px; font-weight:700; margin-bottom:3px; }
+  .rev-reason p{ font-size:12px; color:var(--ink-soft); }
+
+  .rev-mock{ background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; }
+  .rev-mock-head{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .rev-mock-head .t{ font-family:'Sora'; font-weight:700; font-size:14px; }
+  .donut-row{ display:flex; align-items:center; gap:22px; }
+  .esg-mini{ margin-top:16px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .esg-mini div{ background:#F0F4FA; border-radius:8px; padding:10px 12px; }
+  .esg-mini .v{ font-family:'Sora'; font-weight:800; color:var(--verde-escuro); font-size:16px; }
+  .esg-mini .l{ font-size:10.5px; color:var(--ink-faint); font-family:'IBM Plex Mono'; }
+
+  /* ===== CTA ===== */
+  .cta-band{ background:linear-gradient(120deg, var(--verde-escuro), var(--azul-escuro)); color:#fff; padding:90px 0; text-align:center; border-radius:28px; margin:0 32px; max-width:1180px; margin:0 auto; }
+  .cta-band h2{ font-size:clamp(30px,4vw,46px); font-weight:800; }
+  .cta-band p{ margin-top:12px; color:rgba(255,255,255,0.75); font-size:16px; }
+  .cta-band .hero-ctas{ justify-content:center; margin-top:28px; }
+  .cta-band .btn-ghost{ background:transparent; border-color:rgba(255,255,255,0.3); color:#fff; }
+  .cta-band .btn-ghost:hover{ border-color:#fff; }
+
+  /* ===== FOOTER ===== */
+  footer{ padding:70px 0 40px; }
+  .footer-grid{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:30px; }
+  .footer-cols{ display:flex; gap:60px; flex-wrap:wrap; }
+  .footer-col h5{ font-family:'IBM Plex Mono'; font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-faint); margin-bottom:12px; }
+  .footer-col a{ display:block; font-size:14px; margin-bottom:8px; color:var(--ink-soft); }
+  .footer-col a:hover{ color:var(--ink); }
+  .footer-bottom{ margin-top:44px; padding-top:20px; border-top:1px solid var(--line); display:flex; justify-content:space-between; font-family:'IBM Plex Mono'; font-size:11px; color:var(--ink-faint); flex-wrap:wrap; gap:10px; }
+
+  .reveal{ opacity:0; transform:translateY(18px); transition:opacity .6s ease, transform .6s ease; }
+  .reveal.in{ opacity:1; transform:translateY(0); }
+
+  @media (max-width:920px){
+    nav.links{ display:none; }
+    .hero-grid, .dif-grid, .parc-grid, .rev-grid{ grid-template-columns:1fr; }
+    .card-grid3{ grid-template-columns:1fr; }
+    .rev-reasons{ grid-template-columns:1fr 1fr; }
+  }
+  @media (max-width:600px){
+    .wrap{ padding:0 20px; }
+    .hero{ padding:64px 0 40px; }
+    section{ padding:70px 0; }
+    .cta-band{ margin:0 20px; padding:60px 24px; }
+    .rev-reasons{ grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="nav-inner">
+    <div class="logo">
+      <span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg></span>
+      StockVision
+    </div>
+    <nav class="links">
+      <a href="#home">Home</a>
+      <a href="#como-funciona">Como funciona</a>
+      <a href="#diferencial">Diferencial</a>
+      <a href="#parceiros">Gestão de parceiros</a>
+      <a href="#reversa">Logística reversa</a>
+    </nav>
+    <a href="#cta" class="nav-cta">Começar agora</a>
+  </div>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section class="hero" id="home">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="eyebrow"><span class="pulse"></span>MOTOR DE IA ATIVO</span>
+        <h1 class="hero-title display">Mapeamento de <span class="grad">armazéns com IA</span> para otimizar processos</h1>
+        <p class="hero-sub">Acompanhe receitas, estoques e riscos operacionais em um painel moderno.</p>
+        <div class="hero-ctas">
+          <a href="#cta" class="btn btn-primary">Solicitar demonstração</a>
+          <a href="#como-funciona" class="btn btn-ghost">Ver como funciona ↓</a>
+        </div>
+        <div class="hero-stats">
+          <div><b>3 meses</b><span>de histórico analisado</span></div>
+          <div><b>4</b><span>status de estoque monitorados</span></div>
+          <div><b>1 clique</b><span>para importar via NF-e</span></div>
+        </div>
+      </div>
+
+      <div class="map-card reveal">
+        <div class="map-head">
+          <span class="t">Mapa do armazém — Setor A</span>
+          <span class="s mono">IA · SCAN</span>
+        </div>
+        <div style="position:relative;">
+          <div class="scan-line"></div>
+          <div class="warehouse-grid" id="whgrid"></div>
+        </div>
+        <div class="map-legend">
+          <span><i style="background:var(--verde)"></i>Estoque normal</span>
+          <span><i style="background:var(--azul)"></i>Estoque baixo</span>
+          <span><i style="background:#ff5470"></i>Risco de ruptura</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMO FUNCIONA -->
+  <section id="como-funciona">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Como funciona</div>
+        <h2 class="section-title display">Três painéis, uma operação inteira</h2>
+        <p class="section-desc">Do panorama geral ao pedido enviado ao fornecedor — cada etapa da sua operação tem uma tela própria.</p>
+      </div>
+
+      <div class="card-grid3">
+        <div class="how-card reveal">
+          <div class="mock">
+            <div class="mock-bar"><i></i><i></i><i></i></div>
+            <div class="mock-body">
+              <div class="mock-dash">
+                <div class="mock-side"><i></i><i></i><i></i><i></i></div>
+                <div>
+                  <div class="mock-kpis">
+                    <div class="mock-kpi"><div class="l"></div><div class="v">1.284</div></div>
+                    <div class="mock-kpi"><div class="l"></div><div class="v">R$92k</div></div>
+                    <div class="mock-kpi"><div class="l"></div><div class="v">12</div></div>
+                  </div>
+                  <div class="mock-chart">
+                    <span style="height:40%"></span><span style="height:65%"></span><span style="height:35%"></span>
+                    <span style="height:80%"></span><span style="height:55%"></span><span style="height:70%"></span>
+                    <span style="height:45%"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <span class="how-no">01 · PAINEL GERAL</span>
+          <h3>Dashboard</h3>
+          <p>Receita, estoque e riscos operacionais em um único painel, atualizado em tempo real.</p>
+        </div>
+
+        <div class="how-card reveal">
+          <div class="mock">
+            <div class="mock-bar"><i></i><i></i><i></i></div>
+            <div class="mock-body">
+              <div class="mock-row"><div class="mock-cell-bar"></div><span class="badge normal">NORMAL</span><div class="mock-cell-bar" style="width:50%"></div><div class="mock-cell-bar" style="width:60%"></div></div>
+              <div class="mock-row"><div class="mock-cell-bar"></div><span class="badge baixo">BAIXO</span><div class="mock-cell-bar" style="width:50%"></div><div class="mock-cell-bar" style="width:60%"></div></div>
+              <div class="mock-row"><div class="mock-cell-bar"></div><span class="badge ruptura">RUPTURA</span><div class="mock-cell-bar" style="width:50%"></div><div class="mock-cell-bar" style="width:60%"></div></div>
+              <div class="mock-row"><div class="mock-cell-bar"></div><span class="badge normal">NORMAL</span><div class="mock-cell-bar" style="width:50%"></div><div class="mock-cell-bar" style="width:60%"></div></div>
+              <div class="mock-row"><div class="mock-cell-bar"></div><span class="badge normal">NORMAL</span><div class="mock-cell-bar" style="width:50%"></div><div class="mock-cell-bar" style="width:60%"></div></div>
+            </div>
+          </div>
+          <span class="how-no">02 · INVENTÁRIO</span>
+          <h3>Estoque</h3>
+          <p>Cada produto com status visual: normal, baixo, excesso ou ruptura — sem precisar calcular nada.</p>
+        </div>
+
+        <div class="how-card reveal">
+          <div class="mock">
+            <div class="mock-bar"><i></i><i></i><i></i></div>
+            <div class="mock-body">
+              <div class="mock-order"><div class="who"><div class="avatar"></div><div class="lines"><div class="l1"></div><div class="l2"></div></div></div><span class="badge normal">ENVIADO</span></div>
+              <div class="mock-order"><div class="who"><div class="avatar"></div><div class="lines"><div class="l1"></div><div class="l2"></div></div></div><span class="badge baixo">EM ROTA</span></div>
+              <div class="mock-order"><div class="who"><div class="avatar"></div><div class="lines"><div class="l1"></div><div class="l2"></div></div></div><span class="badge normal">ENVIADO</span></div>
+              <div class="mock-order"><div class="who"><div class="avatar"></div><div class="lines"><div class="l1"></div><div class="l2"></div></div></div><span class="badge ruptura">ATRASADO</span></div>
+            </div>
+          </div>
+          <span class="how-no">03 · CADEIA DE SUPRIMENTOS</span>
+          <h3>Pedidos e fornecedores</h3>
+          <p>Acompanhe pedidos em aberto e o status de cada fornecedor num só lugar.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DIFERENCIAL -->
+  <section id="diferencial" class="diferencial">
+    <div class="wrap dif-grid">
+      <div class="reveal">
+        <div class="kicker">O diferencial</div>
+        <h2 class="section-title display">O motor de previsão de demanda</h2>
+        <p class="section-desc">Antes de faltar produto na prateleira, o sistema já sabe.</p>
+        <div class="dif-steps">
+          <div class="dif-step"><div class="num mono">1</div><p><b>Histórico ponderado.</b> Calcula a média ponderada das vendas dos últimos três meses.</p></div>
+          <div class="dif-step"><div class="num mono">2</div><p><b>Consumo diário.</b> Estima quanto do produto sai, em média, por dia.</p></div>
+          <div class="dif-step"><div class="num mono">3</div><p><b>Ponto de pedido.</b> Define o nível de estoque em que uma nova compra deve ser feita.</p></div>
+          <div class="dif-step"><div class="num mono">4</div><p><b>Alerta de risco.</b> Sinaliza risco de ruptura e sugere a quantidade ideal antes que o estoque zere.</p></div>
+        </div>
+      </div>
+
+      <div class="reveal">
+        <div class="forecast-mock">
+          <div class="forecast-head">
+            <span class="t">Previsão de demanda — Filtro de água</span>
+            <span class="badge2 mono">PRÓX. 30 DIAS</span>
+          </div>
+          <div class="forecast-chart">
+            <svg viewBox="0 0 400 150" preserveAspectRatio="none">
+              <polyline points="0,110 50,95 100,100 150,70 200,80 250,50 300,55 350,25 400,30" fill="none" stroke="#0077fa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <polyline points="200,80 250,60 300,45 350,35 400,15" fill="none" stroke="#6cc602" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round"/>
+              <circle cx="200" cy="80" r="4" fill="#fff"/>
+              <line x1="200" y1="0" x2="200" y2="150" stroke="rgba(255,255,255,0.15)" stroke-dasharray="3 4"/>
+            </svg>
+          </div>
+          <div class="forecast-panel">
+            <span class="l">Sugestão de compra</span>
+            <span class="v">Repor 60 unidades</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GESTÃO DE PARCEIROS -->
+  <section id="parceiros">
+    <div class="wrap parc-grid">
+      <div class="reveal">
+        <div class="kicker">Outro diferencial</div>
+        <h2 class="section-title display">Fornecedores, parceiros e notas fiscais, num só cadastro</h2>
+        <p class="section-desc">Centralize quem fornece, quem transporta e quem entrega — e crie produtos automaticamente a partir da nota fiscal.</p>
+        <div class="parc-list">
+          <div class="parc-item">
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M2 21v-2a5 5 0 015-5h4a5 5 0 015 5v2"/><circle cx="18" cy="8" r="2.2"/><path d="M22 21v-1.5a3.5 3.5 0 00-2.5-3.36"/></svg></div>
+            <div><h4>Cadastro único de parceiros</h4><p>Fornecedores, transportadoras e centros de distribuição integrados à mesma base.</p></div>
+          </div>
+          <div class="parc-item">
+            <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></div>
+            <div><h4>Importação via XML de NF-e</h4><p>Suba a nota fiscal e o sistema lê os campos principais para criar ou atualizar o produto.</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="reveal">
+        <div class="nfe-mock">
+          <div class="nfe-icon"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></svg></div>
+          <div class="mono" style="font-size:13px; color:var(--ink-soft);">Envie o XML da nota fiscal</div>
+          <div class="fname">NFe_35260712345_00198.xml</div>
+          <div class="nfe-arrow">↓</div>
+          <div class="nfe-result">✓ Produto "Filtro de água" criado automaticamente</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOGISTICA REVERSA -->
+  <section id="reversa" class="reversa">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <div class="kicker">Logística reversa</div>
+        <h2 class="section-title display">Todo retorno vira dado — não só devolução</h2>
+        <p class="section-desc">Cada item devolvido é classificado por motivo, ajusta o estoque automaticamente e alimenta os indicadores ESG.</p>
+      </div>
+
+      <div class="rev-grid">
+        <div class="rev-reasons reveal">
+          <div class="rev-reason">
+            <div class="ic" style="background:rgba(255,84,112,0.12)"><svg viewBox="0 0 24 24" fill="none" stroke="#c81e3d" stroke-width="1.8" stroke-linecap="round"><path d="M12 9v4"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg></div>
+            <h5>Defeito</h5><p>Produto com falha, ajustado no estoque comercial.</p>
+          </div>
+          <div class="rev-reason">
+            <div class="ic" style="background:rgba(0,119,250,0.12)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--azul)" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></div>
+            <h5>Vencimento</h5><p>Itens próximos ou fora da validade, sinalizados com alerta.</p>
+          </div>
+          <div class="rev-reason">
+            <div class="ic" style="background:rgba(108,198,2,0.14)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--verde-escuro)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M6 7l1 13a2 2 0 002 2h6a2 2 0 002-2l1-13"/><path d="M10 3h4"/></svg></div>
+            <h5>Descarte</h5><p>Registrado como impacto ambiental, com métrica de CO2.</p>
+          </div>
+          <div class="rev-reason">
+            <div class="ic" style="background:rgba(28,131,3,0.14)"><svg viewBox="0 0 24 24" fill="none" stroke="var(--verde-escuro)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg></div>
+            <h5>Reuso</h5><p>Item retorna ao estoque comercial após triagem.</p>
+          </div>
+        </div>
+
+        <div class="rev-mock reveal">
+          <div class="rev-mock-head"><span class="t">Indicadores ESG do mês</span></div>
+          <div class="donut-row">
+            <svg width="110" height="110" viewBox="0 0 42 42">
+              <circle cx="21" cy="21" r="15.9" fill="transparent" stroke="#EEF2F8" stroke-width="6"></circle>
+              <circle cx="21" cy="21" r="15.9" fill="transparent" stroke="#6cc602" stroke-width="6" stroke-dasharray="42 100" stroke-dashoffset="25" stroke-linecap="round"></circle>
+              <circle cx="21" cy="21" r="15.9" fill="transparent" stroke="#0077fa" stroke-width="6" stroke-dasharray="28 100" stroke-dashoffset="-17" stroke-linecap="round"></circle>
+              <circle cx="21" cy="21" r="15.9" fill="transparent" stroke="#001b5b" stroke-width="6" stroke-dasharray="20 100" stroke-dashoffset="-45" stroke-linecap="round" opacity="0.5"></circle>
+            </svg>
+            <div style="font-size:12px; color:var(--ink-soft); line-height:2;">
+              <div><i style="display:inline-block;width:8px;height:8px;background:#6cc602;border-radius:2px;margin-right:6px;"></i>Reuso — 42%</div>
+              <div><i style="display:inline-block;width:8px;height:8px;background:#0077fa;border-radius:2px;margin-right:6px;"></i>Descarte — 28%</div>
+              <div><i style="display:inline-block;width:8px;height:8px;background:#001b5b;opacity:.5;border-radius:2px;margin-right:6px;"></i>Defeito/Venc. — 30%</div>
+            </div>
+          </div>
+          <div class="esg-mini">
+            <div><div class="v">318 kg</div><div class="l">RECICLADO NO MÊS</div></div>
+            <div><div class="v">94 kg</div><div class="l">CO2 EVITADO</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section id="cta" style="padding-bottom:100px;">
+    <div class="cta-band reveal">
+      <h2 class="display">Veja o mapeamento do seu armazém em ação</h2>
+      <p>Peça uma demonstração guiada ou rode o projeto localmente em minutos.</p>
+      <div class="hero-ctas">
+        <a href="#" class="btn btn-primary">Solicitar demonstração</a>
+        <a href="#" class="btn btn-ghost">npm run dev →</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-grid">
+      <div class="logo">
+        <span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg></span>
+        StockVision
+      </div>
+      <div class="footer-cols">
+        <div class="footer-col">
+          <h5>Produto</h5>
+          <a href="#como-funciona">Como funciona</a>
+          <a href="#diferencial">Diferencial</a>
+          <a href="#reversa">Logística reversa</a>
+        </div>
+        <div class="footer-col">
+          <h5>Projeto</h5>
+          <a href="#">Documentação</a>
+          <a href="#">Repositório</a>
+        </div>
+        <div class="footer-col">
+          <h5>Time</h5>
+          <a href="#">Deyson Santana</a>
+          <a href="#">Projeto Integrador SENAC</a>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 STOCKVISION</span>
+      <span>MAPEAMENTO DE ARMAZÉNS COM IA</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const revealEls = document.querySelectorAll('.reveal');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold: 0.15 });
+  revealEls.forEach(el => io.observe(el));
+
+  // build warehouse grid
+  const grid = document.getElementById('whgrid');
+  const states = ['ok','ok','ok','mid','ok','ok','risk','ok','mid','ok'];
+  for(let i=0;i<40;i++){
+    const c = document.createElement('div');
+    const roll = Math.random();
+    let cls = 'cell';
+    if(roll < 0.55) cls += ' ok';
+    else if(roll < 0.85) cls += ' mid';
+    else cls += ' risk';
+    c.className = cls;
+    grid.appendChild(c);
+  }
+</script>
+
+</body>
+</html>
